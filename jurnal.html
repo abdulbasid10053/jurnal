@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="id" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jurnal Harian Tutor RBM</title>
+  <meta name="description" content="Aplikasi web satu file untuk mencatat Jurnal Harian Tutor: siswa, mapel, waktu, materi, perkembangan, PIC/Admin, dan ekspor ke CSV/Google Sheets." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --gold:#D4AF37;
+    }
+    html,body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif}
+    .card{border-radius:1.25rem; box-shadow:0 10px 30px rgba(0,0,0,.12)}
+    .segmented>label{cursor:pointer}
+    .segmented input:checked + span{background:rgb(17 24 39); color:#fff}
+    .glass{backdrop-filter: blur(10px); background: rgba(255,255,255,.08)}
+    .ring-gold{box-shadow:0 0 0 3px rgba(212,175,55,.25)}
+    .btn{display:inline-flex;align-items:center;gap:.5rem;border-radius:.9rem;padding:.7rem 1rem;font-weight:600}
+    .btn-gold{background:var(--gold);color:#111827}
+    .btn-dark{background:#111827;color:white}
+    .btn-ghost{background:transparent;border:1px solid rgba(0,0,0,.12)}
+    .badge{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.25rem .6rem;font-size:.8rem}
+    .badge-gold{background:rgba(212,175,55,.15);color:#7c6217}
+    .k-input{border-radius: .9rem; border:1px solid rgba(0,0,0,.1); padding:.7rem 1rem}
+    .k-textarea{border-radius:1rem;border:1px solid rgba(0,0,0,.1);padding:.8rem 1rem}
+    .table{border-collapse:separate;border-spacing:0 .5rem}
+    .table thead th{font-size:.8rem;color:#6b7280;font-weight:700;text-transform:uppercase}
+    .table tbody tr{background:white}
+    .table tbody tr>td:first-child{border-radius: .75rem 0 0 .75rem}
+    .table tbody tr>td:last-child{border-radius: 0 .75rem .75rem 0}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .link{color:#111827;text-decoration:underline}
+  </style>
+</head>
+<body class="h-full bg-gray-50">
+  <!-- Top Banner -->
+  <div class="bg-red-600 text-white text-center py-2">
+    <strong>Dirgahayu Republik Indonesia ke-80</strong> · Semangat Merdeka!
+  </div>
+
+  <!-- App Shell -->
+  <header class="sticky top-0 z-40 bg-white/80 backdrop-blur border-b border-gray-200">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-black grid place-items-center text-2xl">🇮🇩</div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight">Jurnal Harian Tutor RBM</h1>
+          <p class="text-xs text-gray-500">Formulir & Data — Satu file saja</p>
+        </div>
+      </div>
+      <nav class="flex items-center gap-2">
+        <a href="#/form" class="btn btn-dark" id="navForm">Form</a>
+        <a href="#/data" class="btn btn-ghost" id="navData">Data</a>
+        <button id="openSettings" class="btn btn-ghost" title="Pengaturan">⚙️ <span class="hidden sm:inline">Pengaturan</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6" id="appRoot">
+    <!-- Views will be injected here by JS -->
+  </main>
+
+  <!-- Settings Modal -->
+  <dialog id="settingsDialog" class="rounded-2xl p-0 w-[92vw] max-w-xl">
+    <form method="dialog" class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <h2 class="text-lg font-bold">Pengaturan</h2>
+        <button class="btn btn-ghost">✖</button>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-sm font-semibold">Webhook URL (opsional)
+          <span class="block text-xs text-gray-500">Tempel URL Web App Google Apps Script untuk kirim data ke Google Sheets.</span>
+        </label>
+        <input id="webhookUrl" class="k-input w-full" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" />
+      </div>
+      <div class="flex items-center gap-3">
+        <input id="autoSend" type="checkbox" class="scale-125">
+        <label for="autoSend">Kirim otomatis ke Webhook saat submit</label>
+      </div>
+      <div class="flex items-center gap-3">
+        <input id="use24h" type="checkbox" class="scale-125">
+        <label for="use24h">Format waktu 24 jam</label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button class="btn btn-ghost" value="cancel">Batal</button>
+        <button class="btn btn-dark" id="saveSettings" value="default">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="formView">
+    <section class="space-y-6">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="badge badge-gold">Periode: <span id="periodLabel" class="ml-1"></span></span>
+        <button id="toDataBtn" class="btn btn-ghost">📊 Cek Data</button>
+      </div>
+
+      <form id="jurnalForm" class="grid md:grid-cols-2 gap-5">
+        <div class="space-y-2">
+          <label class="font-semibold">Nama Siswa</label>
+          <input required name="namaSiswa" class="k-input w-full" placeholder="Masukkan nama siswa" />
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Kelas</label>
+          <input name="kelas" class="k-input w-full" placeholder="Mis. 7A, 10 IPA, dll." />
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Mata Pelajaran</label>
+          <select name="mapel" class="k-input w-full">
+            <option>Matematika</option>
+            <option>Fisika</option>
+            <option>Kimia</option>
+            <option>Bahasa Indonesia</option>
+            <option>Bahasa Inggris</option>
+            <option>Lainnya</option>
+          </select>
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Hari</label>
+          <div class="segmented grid grid-cols-7 gap-2">
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Senin"><span class="w-full k-input text-center">Senin</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Selasa"><span class="w-full k-input text-center">Selasa</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Rabu"><span class="w-full k-input text-center">Rabu</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Kamis"><span class="w-full k-input text-center">Kamis</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Jumat"><span class="w-full k-input text-center">Jumat</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Sabtu"><span class="w-full k-input text-center">Sabtu</span></label>
+            <label class="flex"><input class="sr-only" type="radio" name="hari" value="Minggu"><span class="w-full k-input text-center">Minggu</span></label>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Tanggal</label>
+          <input required type="date" name="tanggal" class="k-input w-full" />
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Waktu (Mulai & Selesai)</label>
+          <div class="grid grid-cols-2 gap-3">
+            <input required type="time" name="mulai" class="k-input w-full" />
+            <input required type="time" name="selesai" class="k-input w-full" />
+          </div>
+          <p class="text-xs text-gray-500">Durasi: <span id="durasiLabel">0 menit</span></p>
+        </div>
+        <div class="md:col-span-2 space-y-2">
+          <label class="font-semibold">Materi</label>
+          <textarea name="materi" rows="3" class="k-textarea w-full" placeholder="Ringkas materi yang diajarkan"></textarea>
+        </div>
+        <div class="md:col-span-2 space-y-2">
+          <label class="font-semibold">Laporan Perkembangan</label>
+          <textarea name="perkembangan" rows="3" class="k-textarea w-full" placeholder="Catat progres, PR, atau poin penting"></textarea>
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Nama Tutor</label>
+          <input required name="namaTutor" class="k-input w-full" placeholder="Masukkan nama tutor" />
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">FEE (Rp)</label>
+          <input type="number" min="0" step="1000" name="fee" class="k-input w-full" placeholder="Contoh: 50000" />
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">PIC</label>
+          <select name="pic" class="k-input w-full">
+            <option>Owner</option>
+            <option>Koordinator</option>
+            <option>Orang Tua</option>
+          </select>
+        </div>
+        <div class="space-y-2">
+          <label class="font-semibold">Admin</label>
+          <select name="admin" class="k-input w-full">
+            <option>Admin A</option>
+            <option>Admin B</option>
+            <option>Admin C</option>
+          </select>
+        </div>
+        <div class="md:col-span-2 flex items-center gap-3 pt-2">
+          <button class="btn btn-gold" type="submit">🚀 Kirim Laporan</button>
+          <button class="btn btn-ghost" type="reset">Reset</button>
+          <button id="fillDemo" type="button" class="btn btn-ghost">Isi Contoh</button>
+        </div>
+      </form>
+
+      <p class="text-xs text-gray-500">Data tersimpan di peramban (localStorage). Opsional: kirim ke Google Sheets via Webhook di Pengaturan.</p>
+    </section>
+  </template>
+
+  <template id="dataView">
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-center gap-3 justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="backToForm" class="btn btn-ghost">⬅️ Kembali ke Form</button>
+          <span class="badge badge-gold">Periode: <span id="periodLabel2" class="ml-1"></span></span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="exportCsv" class="btn btn-dark">⬇️ Ekspor CSV</button>
+          <button id="exportJson" class="btn btn-ghost">Ekspor JSON</button>
+          <button id="deleteAll" class="btn btn-ghost">❌ Hapus Semua</button>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-4 gap-3">
+        <div class="lg:col-span-2">
+          <label class="block text-sm font-semibold">Cari</label>
+          <input id="q" class="k-input w-full" placeholder="Cari nama siswa, mapel, tutor, materi..." />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">Filter Bulan</label>
+          <input id="filterMonth" type="month" class="k-input w-full" />
+        </div>
+        <div>
+          <label class="block text-sm font-semibold">PIC/Admin</label>
+          <select id="filterRole" class="k-input w-full">
+            <option value="">Semua</option>
+            <option value="pic">Hanya PIC</option>
+            <option value="admin">Hanya Admin</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="table w-full">
+          <thead>
+            <tr>
+              <th class="text-left p-3">#</th>
+              <th class="text-left p-3">Tanggal</th>
+              <th class="text-left p-3">Hari</th>
+              <th class="text-left p-3">Siswa</th>
+              <th class="text-left p-3">Kelas</th>
+              <th class="text-left p-3">Mapel</th>
+              <th class="text-left p-3">Jam</th>
+              <th class="text-left p-3">Durasi</th>
+              <th class="text-left p-3">Materi</th>
+              <th class="text-left p-3">Perkembangan</th>
+              <th class="text-left p-3">Tutor</th>
+              <th class="text-left p-3">FEE</th>
+              <th class="text-left p-3">PIC</th>
+              <th class="text-left p-3">Admin</th>
+              <th class="text-left p-3">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="dataBody" class="[&>tr>td]:p-3"></tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-center">
+        <button id="loadMore" class="btn btn-ghost">⬇️ Muat Lebih</button>
+      </div>
+    </section>
+  </template>
+
+  <script>
+    // ===== Utilities =====
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const fmtIDR = n => (n==null||n==='')?'-': new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR', maximumFractionDigits:0}).format(+n||0);
+    const pad = x => String(x).padStart(2,'0');
+    const toYMD = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const diffMinutes = (t1, t2)=>{
+      const [h1,m1] = t1.split(':').map(Number);
+      const [h2,m2] = t2.split(':').map(Number);
+      let d = (h2*60+m2) - (h1*60+m1);
+      if (d<0) d += 24*60; // overnight
+      return d;
+    }
+    const monthKey = (d)=> d.slice(0,7); // YYYY-MM
+
+    // ===== State (persist in localStorage) =====
+    const LS_KEY = 'rbm_jurnal_entries_v1';
+    const CFG_KEY = 'rbm_jurnal_cfg_v1';
+
+    const cfg = {
+      webhookUrl: '',
+      autoSend: false,
+      use24h: true,
+      ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}')
+    };
+
+    const getAll = ()=> JSON.parse(localStorage.getItem(LS_KEY)||'[]');
+    const setAll = (arr)=> localStorage.setItem(LS_KEY, JSON.stringify(arr));
+
+    // ===== Router =====
+    function render(){
+      const route = location.hash.replace('#','') || '/form';
+      const root = document.getElementById('appRoot');
+      root.innerHTML = '';
+      if(route.startsWith('/data')){
+        root.appendChild(document.getElementById('dataView').content.cloneNode(true));
+        initDataView();
+      }else{
+        root.appendChild(document.getElementById('formView').content.cloneNode(true));
+        initFormView();
+      }
+      highlightNav();
+    }
+    function highlightNav(){
+      const isData = location.hash.startsWith('#/data');
+      document.getElementById('navForm').className = 'btn ' + (isData? 'btn-ghost':'btn-dark');
+      document.getElementById('navData').className = 'btn ' + (isData? 'btn-dark':'btn-ghost');
+    }
+
+    // ===== Settings Modal =====
+    const dialog = document.getElementById('settingsDialog');
+    document.getElementById('openSettings').addEventListener('click',()=>{
+      document.getElementById('webhookUrl').value = cfg.webhookUrl || '';
+      document.getElementById('autoSend').checked = !!cfg.autoSend;
+      document.getElementById('use24h').checked = !!cfg.use24h;
+      dialog.showModal();
+    });
+    document.getElementById('saveSettings').addEventListener('click',()=>{
+      cfg.webhookUrl = document.getElementById('webhookUrl').value.trim();
+      cfg.autoSend = document.getElementById('autoSend').checked;
+      cfg.use24h = document.getElementById('use24h').checked;
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    });
+
+    // ===== Views =====
+    function initFormView(){
+      const now = new Date();
+      $('#periodLabel').textContent = now.toLocaleString('id-ID', {month:'long', year:'numeric'});
+      const f = document.getElementById('jurnalForm');
+      const durasiLabel = document.getElementById('durasiLabel');
+      f.tanggal.value = toYMD(now);
+      updateDurasi();
+
+      $('#toDataBtn').onclick = ()=> location.hash = '#/data';
+      $('#fillDemo').onclick = ()=>{
+        f.namaSiswa.value = 'Budi Santoso';
+        f.kelas.value = '9B';
+        f.mapel.value = 'Matematika';
+        f.hari.value = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'][now.getDay()];
+        f.mulai.value = '16:00';
+        f.selesai.value = '17:30';
+        f.materi.value = 'Aljabar linear — persamaan simultan, latihan 1-10';
+        f.perkembangan.value = 'Meningkat pada eliminasi-substitusi, PR no 11-15';
+        f.namaTutor.value = 'Ust. Ahmad';
+        f.fee.value = 50000;
+        f.pic.value = 'Owner';
+        f.admin.value = 'Admin A';
+        updateDurasi();
+      }
+
+      f.mulai.addEventListener('input', updateDurasi);
+      f.selesai.addEventListener('input', updateDurasi);
+      function updateDurasi(){
+        if(!f.mulai.value || !f.selesai.value){durasiLabel.textContent='0 menit';return}
+        const m = diffMinutes(f.mulai.value, f.selesai.value);
+        const jam = Math.floor(m/60), menit = m%60;
+        durasiLabel.textContent = (jam? jam+` jam `:'') + menit + ' menit';
+      }
+
+      f.addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(f).entries());
+        if(!data.hari){ alert('Pilih Hari.'); return; }
+        const id = crypto.randomUUID();
+        const dur = diffMinutes(data.mulai, data.selesai);
+        const item = {
+          id,
+          createdAt: new Date().toISOString(),
+          period: monthKey(data.tanggal),
+          ...data,
+          durasiMenit: dur,
+        };
+        const all = getAll();
+        all.unshift(item);
+        setAll(all);
+
+        // Optional webhook
+        if(cfg.webhookUrl && cfg.autoSend){
+          try{
+            await fetch(cfg.webhookUrl, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body:JSON.stringify(item)});
+          }catch(err){ console.warn('Gagal mengirim webhook', err); }
+        }
+
+        f.reset();
+        f.tanggal.value = toYMD(new Date());
+        alert('Jurnal tersimpan!');
+      });
+    }
+
+    function initDataView(){
+      const now = new Date();
+      $('#periodLabel2').textContent = now.toLocaleString('id-ID', {month:'long', year:'numeric'});
+      const q = document.getElementById('q');
+      const filterMonth = document.getElementById('filterMonth');
+      const filterRole = document.getElementById('filterRole');
+      const body = document.getElementById('dataBody');
+      const PAGE = 20; let page = 1;
+
+      filterMonth.value = `${now.getFullYear()}-${pad(now.getMonth()+1)}`;
+
+      const renderRows = ()=>{
+        const all = getAll();
+        const term = (q.value||'').toLowerCase();
+        const month = filterMonth.value;
+        const role = filterRole.value;
+        let rows = all.filter(x=> x.period===month);
+        if(term){
+          rows = rows.filter(x=>
+            (x.namaSiswa||'').toLowerCase().includes(term) ||
+            (x.mapel||'').toLowerCase().includes(term) ||
+            (x.namaTutor||'').toLowerCase().includes(term) ||
+            (x.materi||'').toLowerCase().includes(term) ||
+            (x.perkembangan||'').toLowerCase().includes(term)
+          );
+        }
+        if(role==='pic') rows = rows.filter(x=> x.pic && x.pic!=='');
+        if(role==='admin') rows = rows.filter(x=> x.admin && x.admin!=='');
+
+        const slice = rows.slice(0, PAGE*page);
+        body.innerHTML = slice.map((x,i)=>{
+          const dur = (x.durasiMenit||0);
+          const jam = Math.floor(dur/60), menit = dur%60;
+          const tJam = `${x.mulai}–${x.selesai}`;
+          const tDur = (jam? jam+'j ':'') + menit+'m';
+          return `<tr>
+            <td>${i+1}</td>
+            <td>${x.tanggal}</td>
+            <td>${x.hari||'-'}</td>
+            <td>${x.namaSiswa||'-'}</td>
+            <td>${x.kelas||'-'}</td>
+            <td>${x.mapel||'-'}</td>
+            <td>${tJam}</td>
+            <td>${tDur}</td>
+            <td>${(x.materi||'').slice(0,60)}</td>
+            <td>${(x.perkembangan||'').slice(0,60)}</td>
+            <td>${x.namaTutor||'-'}</td>
+            <td>${fmtIDR(x.fee)}</td>
+            <td>${x.pic||'-'}</td>
+            <td>${x.admin||'-'}</td>
+            <td class="space-x-2 whitespace-nowrap">
+              <button data-act="edit" data-id="${x.id}" class="btn btn-ghost">Edit</button>
+              <button data-act="copy" data-id="${x.id}" class="btn btn-ghost">Salin</button>
+              <button data-act="del" data-id="${x.id}" class="btn btn-ghost">Hapus</button>
+            </td>
+          </tr>`
+        }).join('');
+
+        // Load more visibility
+        document.getElementById('loadMore').style.display = (rows.length > PAGE*page) ? '' : 'none';
+      }
+
+      // events
+      q.addEventListener('input', ()=>{page=1; renderRows()});
+      filterMonth.addEventListener('input', ()=>{page=1; renderRows()});
+      filterRole.addEventListener('input', ()=>{page=1; renderRows()});
+      document.getElementById('loadMore').addEventListener('click', ()=>{page++; renderRows()});
+      document.getElementById('backToForm').onclick = ()=> location.hash = '#/form';
+
+      document.getElementById('exportCsv').onclick = ()=>{
+        const all = getAll().filter(x=> x.period===filterMonth.value);
+        const headers = ['id','createdAt','tanggal','hari','namaSiswa','kelas','mapel','mulai','selesai','durasiMenit','materi','perkembangan','namaTutor','fee','pic','admin'];
+        const csv = [headers.join(',')].concat(all.map(x=> headers.map(h=> JSON.stringify((x[h]??'').toString().replaceAll('\n',' '))).join(','))).join('\n');
+        const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `jurnal_${filterMonth.value}.csv`; a.click(); URL.revokeObjectURL(a.href);
+      }
+      document.getElementById('exportJson').onclick = ()=>{
+        const all = getAll().filter(x=> x.period===filterMonth.value);
+        const blob = new Blob([JSON.stringify(all,null,2)],{type:'application/json'});
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `jurnal_${filterMonth.value}.json`; a.click(); URL.revokeObjectURL(a.href);
+      }
+      document.getElementById('deleteAll').onclick = ()=>{
+        if(confirm('Hapus semua data jurnal di peramban ini?')){ setAll([]); renderRows(); }
+      }
+
+      // delegate action buttons
+      document.getElementById('dataBody').addEventListener('click', (e)=>{
+        const btn = e.target.closest('button[data-act]'); if(!btn) return;
+        const {act, id} = btn.dataset; const all = getAll(); const idx = all.findIndex(x=> x.id===id);
+        if(idx<0) return;
+        if(act==='del'){
+          if(confirm('Hapus entri ini?')){ all.splice(idx,1); setAll(all); renderRows(); }
+        }
+        if(act==='copy' || act==='edit'){
+          const item = all[idx];
+          // Pre-fill form with item
+          location.hash = '#/form';
+          setTimeout(()=>{
+            const f = document.getElementById('jurnalForm');
+            if(!f) return;
+            f.namaSiswa.value = item.namaSiswa||'';
+            f.kelas.value = item.kelas||'';
+            f.mapel.value = item.mapel||'Matematika';
+            f.hari.value = item.hari||'';
+            f.tanggal.value = item.tanggal||toYMD(new Date());
+            f.mulai.value = item.mulai||'';
+            f.selesai.value = item.selesai||'';
+            f.materi.value = item.materi||'';
+            f.perkembangan.value = item.perkembangan||'';
+            f.namaTutor.value = item.namaTutor||'';
+            f.fee.value = item.fee||'';
+            f.pic.value = item.pic||'Owner';
+            f.admin.value = item.admin||'Admin A';
+            // If edit: delete old, user will submit as new
+            if(act==='edit'){ all.splice(idx,1); setAll(all); }
+          },50);
+        }
+      });
+
+      renderRows();
+    }
+
+    // boot
+    window.addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>
